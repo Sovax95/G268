@@ -1,0 +1,828 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraHeat v1.4 | Binance Cross-Correlation & Lead/Lag Engine</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#09090b',
+                        panel: '#121216',
+                        borderline: '#22222a',
+                        emeraldGlow: '#10b981',
+                        amberSignal: '#f59e0b',
+                        crimsonAlert: '#ef4444'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilização customizada de barra de rolagem e efeitos sutis de terminal */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+        .grid-bg {
+            background-size: 24px 24px;
+            background-image: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+        }
+    </style>
+</head>
+<body class="bg-obsidian text-zinc-100 font-sans antialiased min-h-screen grid-bg selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Barra Superior de Status / Telemetria -->
+    <header class="sticky top-0 z-30 border-b border-borderline bg-obsidian/90 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">INFRAHEAT <span class="text-emerald-400 font-mono text-xs sm:text-sm">v1.4</span></h1>
+                        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            BINANCE LIVE
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block font-mono">Cross-Correlation • Adaptive EMA • Volatility Z-Score • Lead/Lag Arbitrage</p>
+                </div>
+            </div>
+
+            <!-- Controles Rápidos -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btn-export" onclick="exportCSV()" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-borderline text-xs font-medium text-zinc-300 flex items-center gap-1.5 transition cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span class="hidden md:inline">Exportar CSV</span>
+                </button>
+                <button id="btn-refresh" onclick="runEngine()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-lg shadow-emerald-950/50 transition cursor-pointer">
+                    <i data-lucide="refresh-cw" id="refresh-icon" class="w-3.5 h-3.5"></i>
+                    <span>Recalcular</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notificação Toast (Substitui alert()) -->
+    <div id="toast-box" class="fixed bottom-4 right-4 z-50 hidden max-w-sm bg-panel border border-emerald-500/40 text-zinc-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs font-mono">
+        <i data-lucide="terminal" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toast-message">Sistema inicializado.</span>
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Painel de Parâmetros do Motor Quantitativo -->
+        <section class="bg-panel border border-borderline rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
+                    <!-- Benchmark -->
+                    <div>
+                        <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Benchmark Base</label>
+                        <select id="param-benchmark" onchange="runEngine()" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <option value="BTCUSDT" selected>BTC/USDT (Core)</option>
+                            <option value="ETHUSDT">ETH/USDT (Infra L1)</option>
+                        </select>
+                    </div>
+                    <!-- Timeframe -->
+                    <div>
+                        <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Timeframe (Candles)</label>
+                        <select id="param-interval" onchange="runEngine()" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <option value="15m">15 Minutos (Intraday)</option>
+                            <option value="1h" selected>1 Hora (Tático)</option>
+                            <option value="4h">4 Horas (Estrutural)</option>
+                            <option value="1d">1 Dia (Macro)</option>
+                        </select>
+                    </div>
+                    <!-- Janela de Lookback -->
+                    <div>
+                        <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Janela (Períodos)</label>
+                        <select id="param-limit" onchange="runEngine()" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <option value="60">60 Candles</option>
+                            <option value="120" selected>120 Candles</option>
+                            <option value="240">240 Candles</option>
+                        </select>
+                    </div>
+                    <!-- Max Lag -->
+                    <div>
+                        <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Janela Lead/Lag</label>
+                        <select id="param-maxlag" onchange="runEngine()" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500">
+                            <option value="4">±4 Candles</option>
+                            <option value="8" selected>±8 Candles</option>
+                            <option value="12">±12 Candles</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Adicionar Ativo Customizado -->
+                <div class="flex items-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-borderline">
+                    <div class="flex-1 sm:w-40">
+                        <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Injetar Par Binance</label>
+                        <input type="text" id="custom-symbol" placeholder="Ex: NEARUSDT" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white uppercase placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <button onclick="addCustomSymbol()" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-borderline text-xs font-mono text-emerald-400 transition cursor-pointer">
+                        + ADD
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cards de KPI / Síntese Executiva -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Melhor Oportunidade de Lag -->
+            <div class="bg-panel border border-borderline rounded-2xl p-4 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-mono text-zinc-400 uppercase">Maior Assimetria (Lag)</span>
+                    <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                </div>
+                <div id="kpi-top-lag-asset" class="text-xl font-bold font-mono text-white">--</div>
+                <div id="kpi-top-lag-desc" class="text-xs text-zinc-400 mt-1 font-mono">Aguardando telemetria...</div>
+            </div>
+
+            <!-- Regime de Volatilidade (Z-Score Médio) -->
+            <div class="bg-panel border border-borderline rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-mono text-zinc-400 uppercase">Z-Score Volatilidade Setor</span>
+                    <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <div id="kpi-zscore" class="text-xl font-bold font-mono text-white">--</div>
+                <div id="kpi-zscore-desc" class="text-xs text-zinc-400 mt-1 font-mono">Filtro de ruído ativo</div>
+            </div>
+
+            <!-- Eficiência Adaptativa (KAMA ER) -->
+            <div class="bg-panel border border-borderline rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-mono text-zinc-400 uppercase">Efficiency Ratio (KAMA)</span>
+                    <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i>
+                </div>
+                <div id="kpi-er" class="text-xl font-bold font-mono text-white">--</div>
+                <div id="kpi-er-desc" class="text-xs text-zinc-400 mt-1 font-mono">Relação Sinal / Ruído</div>
+            </div>
+
+            <!-- Status da Fonte de Dados -->
+            <div class="bg-panel border border-borderline rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-mono text-zinc-400 uppercase">Última Sincronização</span>
+                    <i data-lucide="radio" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <div id="kpi-sync-time" class="text-xl font-bold font-mono text-white">--:--:--</div>
+                <div id="kpi-sync-source" class="text-xs text-emerald-400 mt-1 font-mono">API REST Binance v3</div>
+            </div>
+        </section>
+
+        <!-- Grade Principal: Matriz de Correlação + Inspetor Gráfico Lead/Lag -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Tabela / Heatmap de Infraestrutura Digital (7 colunas) -->
+            <div class="lg:col-span-7 bg-panel border border-borderline rounded-2xl overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-5 border-b border-borderline flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
+                            RADAR DE INFRAESTRUTURA DIGITAL (DEPIN / L1 / AI)
+                        </h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">Clique em qualquer ativo para inspecionar a curva de Lead/Lag e EMA Adaptativa.</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-borderline text-[11px] font-mono text-zinc-400 uppercase bg-obsidian/50">
+                                <th class="py-3 px-4">Ativo</th>
+                                <th class="py-3 px-3 text-right">Preço</th>
+                                <th class="py-3 px-3 text-center">Corr (Lag 0)</th>
+                                <th class="py-3 px-3 text-center">Pico Corr</th>
+                                <th class="py-3 px-3 text-center">Lag Ótimo</th>
+                                <th class="py-3 px-3 text-center">Vol Z-Score</th>
+                                <th class="py-3 px-4 text-right">Sinal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assets-table-body" class="divide-y divide-borderline text-xs font-mono">
+                            <!-- Preenchido via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Inspetor Visual do Ativo Selecionado (5 colunas) -->
+            <div class="lg:col-span-5 bg-panel border border-borderline rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-5">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <span class="text-[11px] font-mono text-emerald-400 uppercase">Inspetor de Propagação</span>
+                            <h3 id="inspector-title" class="text-base font-bold text-white font-mono">ETHUSDT vs BTCUSDT</h3>
+                        </div>
+                        <span id="inspector-badge" class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-zinc-800 text-zinc-300 border border-borderline">
+                            LAG: 0
+                        </span>
+                    </div>
+
+                    <!-- Gráfico 1: Perfil de Correlação Cruzada (-MaxLag até +MaxLag) -->
+                    <div class="bg-obsidian border border-borderline rounded-xl p-3 mb-4">
+                        <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 mb-2">
+                            <span>Perfil Cross-Correlation (Lead ← 0 → Lag)</span>
+                            <span id="inspector-peak-val" class="text-emerald-400">r = 0.00</span>
+                        </div>
+                        <div class="w-full h-36 relative">
+                            <canvas id="canvas-crosscorr"></canvas>
+                        </div>
+                        <div class="flex justify-between text-[10px] font-mono text-zinc-500 mt-1">
+                            <span>Ativo Antecipa (-)</span>
+                            <span>Síncrono (0)</span>
+                            <span>Ativo Atrasa (+)</span>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico 2: Preço Normalizado vs EMA Adaptativa (KAMA) -->
+                    <div class="bg-obsidian border border-borderline rounded-xl p-3">
+                        <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 mb-2">
+                            <span>Série Normalizada & EMA Adaptativa (KAMA)</span>
+                            <div class="flex items-center gap-3">
+                                <span class="flex items-center gap-1 text-zinc-300"><span class="w-2 h-2 rounded-full bg-zinc-400"></span>Preço</span>
+                                <span class="flex items-center gap-1 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>KAMA</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-36 relative">
+                            <canvas id="canvas-kama"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Diagnóstico Algorítmico em Linguagem Clara -->
+                <div class="bg-zinc-900/80 border border-borderline rounded-xl p-3.5">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-white mb-1">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Leitura Operacional do Motor:</span>
+                    </div>
+                    <p id="inspector-diagnosis" class="text-xs text-zinc-300 leading-relaxed">
+                        Carregando série histórica e executando matriz de covariância normalizada...
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Rodapé Técnico / Metodologia -->
+        <footer class="border-t border-borderline pt-4 pb-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono text-zinc-500">
+            <div>
+                INFRAHEAT ENGINE v1.4 • Arquitetura Quantitativa de Baixa Entropia • Sem Custódia
+            </div>
+            <div class="flex items-center gap-4">
+                <span>Fórmula: Pearson Cross-Corr (Log-Returns) + Kaufman Adaptive EMA + Z-Score Vol</span>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        // ============================================================================
+        // INFRAHEAT CROSS-CORR ENGINE v1.4 (Implementação Client-Side Fiel ao Paper)
+        // ============================================================================
+
+        // Cesta padrão de ativos de Infraestrutura Digital & DePIN (Smart Money 2.0)
+        let trackedAssets = [
+            { symbol: 'ETHUSDT', sector: 'Smart Contracts L1' },
+            { symbol: 'SOLUSDT', sector: 'High-Throughput L1' },
+            { symbol: 'RENDERUSDT', sector: 'Decentralized GPU' },
+            { symbol: 'FILUSDT', sector: 'Decentralized Storage' },
+            { symbol: 'LINKUSDT', sector: 'Oracle Infra' },
+            { symbol: 'ARUSDT', sector: 'Permaweb Storage' },
+            { symbol: 'NEARUSDT', sector: 'AI / Sharded L1' }
+        ];
+
+        let engineResults = [];
+        let selectedSymbol = 'ETHUSDT';
+        let isFallbackMode = false;
+
+        // Exibe notificação discreta no canto da tela
+        function showToast(msg, isAlert = false) {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-message');
+            text.textContent = msg;
+            box.classList.remove('hidden', 'border-emerald-500/40', 'border-amber-500/40');
+            box.classList.add(isAlert ? 'border-amber-500/40' : 'border-emerald-500/40');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 4500);
+        }
+
+        // Busca candles reais na API Pública da Binance com fallback sintético resiliente
+        async function fetchBinanceKlines(symbol, interval, limit) {
+            const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                // Retorna array de preços de fechamento (índice 4) e volumes (índice 5)
+                return {
+                    closes: data.map(c => parseFloat(c[4])),
+                    volumes: data.map(c => parseFloat(c[5])),
+                    live: true
+                };
+            } catch (err) {
+                console.warn(`Fallback ativado para ${symbol}:`, err.message);
+                return generateSyntheticSeries(symbol, limit);
+            }
+        }
+
+        // Gerador determinístico caso a rede local/CORS bloqueie a API externa
+        function generateSyntheticSeries(symbol, limit) {
+            let seed = symbol.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+            const rand = () => {
+                seed = (seed * 9301 + 49297) % 233280;
+                return seed / 233280;
+            };
+            const closes = [];
+            let price = symbol === 'BTCUSDT' ? 96500 : (seed % 300) + 5;
+            for (let i = 0; i < limit; i++) {
+                const shock = (rand() - 0.495) * 0.028;
+                price = Math.max(0.1, price * (1 + shock));
+                closes.push(price);
+            }
+            return { closes, volumes: closes.map(() => rand() * 10000), live: false };
+        }
+
+        // Calcula Log-Retornos: ln(P_t / P_{t-1})
+        function computeLogReturns(prices) {
+            const returns = [];
+            for (let i = 1; i < prices.length; i++) {
+                returns.push(Math.log(prices[i] / prices[i - 1]));
+            }
+            return returns;
+        }
+
+        // Calcula EMA Adaptativa de Kaufman (KAMA) e Efficiency Ratio (ER)
+        function computeAdaptiveEMA(prices, period = 10, fast = 2, slow = 30) {
+            const kama = [prices[0]];
+            let latestER = 0;
+            const fastSC = 2 / (fast + 1);
+            const slowSC = 2 / (slow + 1);
+
+            for (let i = 1; i < prices.length; i++) {
+                if (i < period) {
+                    kama.push(prices[i]);
+                    continue;
+                }
+                const change = Math.abs(prices[i] - prices[i - period]);
+                let volatility = 0;
+                for (let j = i - period + 1; j <= i; j++) {
+                    volatility += Math.abs(prices[j] - prices[j - 1]);
+                }
+                const er = volatility === 0 ? 0 : change / volatility;
+                latestER = er;
+                const sc = Math.pow(er * (fastSC - slowSC) + slowSC, 2);
+                const prevKama = kama[i - 1];
+                kama.push(prevKama + sc * (prices[i] - prevKama));
+            }
+            return { kama, efficiencyRatio: latestER };
+        }
+
+        // Calcula Z-Score da Volatilidade Recente vs Média Histórica
+        function computeVolatilityZScore(returns, window = 14) {
+            if (returns.length < window * 2) return 0;
+            const rollingStds = [];
+            for (let i = window; i <= returns.length; i++) {
+                const slice = returns.slice(i - window, i);
+                const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+                const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / slice.length;
+                rollingStds.push(Math.sqrt(variance));
+            }
+            const currentVol = rollingStds[rollingStds.length - 1];
+            const meanVol = rollingStds.reduce((a, b) => a + b, 0) / rollingStds.length;
+            const stdVol = Math.sqrt(rollingStds.reduce((a, b) => a + Math.pow(b - meanVol, 2), 0) / rollingStds.length);
+            return stdVol === 0 ? 0 : (currentVol - meanVol) / stdVol;
+        }
+
+        // Calcula Correlação de Pearson com deslocamento (Lag)
+        // lag > 0 significa que o benchmark (X) ocorreu ANTES do ativo (Y) -> Oportunidade de Lag!
+        function pearsonCrossCorr(benchReturns, assetReturns, lag) {
+            const x = [];
+            const y = [];
+            const n = Math.min(benchReturns.length, assetReturns.length);
+
+            for (let t = 0; t < n; t++) {
+                const tBench = t - lag;
+                if (tBench >= 0 && tBench < n) {
+                    x.push(benchReturns[tBench]);
+                    y.push(assetReturns[t]);
+                }
+            }
+
+            const len = x.length;
+            if (len < 10) return 0;
+
+            const meanX = x.reduce((a, b) => a + b, 0) / len;
+            const meanY = y.reduce((a, b) => a + b, 0) / len;
+
+            let num = 0, denX = 0, denY = 0;
+            for (let i = 0; i < len; i++) {
+                const dx = x[i] - meanX;
+                const dy = y[i] - meanY;
+                num += dx * dy;
+                denX += dx * dx;
+                denY += dy * dy;
+            }
+
+            const denom = Math.sqrt(denX * denY);
+            return denom === 0 ? 0 : num / denom;
+        }
+
+        // Executa o pipeline completo do motor InfraHeat
+        async function runEngine() {
+            const refreshIcon = document.getElementById('refresh-icon');
+            refreshIcon.classList.add('animate-spin');
+
+            const benchmarkSymbol = document.getElementById('param-benchmark').value;
+            const interval = document.getElementById('param-interval').value;
+            const limit = parseInt(document.getElementById('param-limit').value, 10);
+            const maxLag = parseInt(document.getElementById('param-maxlag').value, 10);
+
+            try {
+                // 1. Coleta série do Benchmark
+                const benchData = await fetchBinanceKlines(benchmarkSymbol, interval, limit);
+                isFallbackMode = !benchData.live;
+                updateConnectionBadge(!isFallbackMode);
+
+                const benchReturns = computeLogReturns(benchData.closes);
+
+                // 2. Processa cada ativo da cesta em paralelo
+                const promises = trackedAssets
+                    .filter(item => item.symbol !== benchmarkSymbol)
+                    .map(async (item) => {
+                        const data = await fetchBinanceKlines(item.symbol, interval, limit);
+                        const returns = computeLogReturns(data.closes);
+                        const { kama, efficiencyRatio } = computeAdaptiveEMA(data.closes);
+                        const volZScore = computeVolatilityZScore(returns);
+
+                        // Varredura de -maxLag até +maxLag
+                        const lagProfile = [];
+                        let bestLag = 0;
+                        let maxCorr = -2;
+                        let zeroLagCorr = 0;
+
+                        for (let lag = -maxLag; lag <= maxLag; lag++) {
+                            const r = pearsonCrossCorr(benchReturns, returns, lag);
+                            lagProfile.push({ lag, corr: r });
+                            if (lag === 0) zeroLagCorr = r;
+                            if (r > maxCorr) {
+                                maxCorr = r;
+                                bestLag = lag;
+                            }
+                        }
+
+                        const currentPrice = data.closes[data.closes.length - 1];
+                        const prevPrice = data.closes[data.closes.length - 2] || currentPrice;
+                        const pctChange = ((currentPrice - prevPrice) / prevPrice) * 100;
+                        const kamaDiffPct = ((currentPrice - kama[kama.length - 1]) / kama[kama.length - 1]) * 100;
+
+                        // Classificação do Sinal Operacional
+                        let signal = 'NEUTRO';
+                        let signalType = 'neutral';
+                        if (bestLag > 0 && maxCorr >= 0.55 && (maxCorr - zeroLagCorr) >= 0.05) {
+                            signal = `LAG +${bestLag}c`;
+                            signalType = 'opportunity';
+                        } else if (volZScore >= 1.5) {
+                            signal = 'VOL SPIKE';
+                            signalType = 'volatility';
+                        } else if (zeroLagCorr >= 0.75) {
+                            signal = 'ACOPLADO';
+                            signalType = 'coupled';
+                        }
+
+                        return {
+                            symbol: item.symbol,
+                            sector: item.sector,
+                            price: currentPrice,
+                            pctChange,
+                            zeroLagCorr,
+                            maxCorr,
+                            bestLag,
+                            volZScore,
+                            efficiencyRatio,
+                            kamaDiffPct,
+                            lagProfile,
+                            closes: data.closes,
+                            kama,
+                            signal,
+                            signalType
+                        };
+                    });
+
+                engineResults = await Promise.all(promises);
+
+                // Ordena por maior assimetria de Lag ou maior pico de correlação
+                engineResults.sort((a, b) => {
+                    if (a.signalType === 'opportunity' && b.signalType !== 'opportunity') return -1;
+                    if (b.signalType === 'opportunity' && a.signalType !== 'opportunity') return 1;
+                    return b.maxCorr - a.maxCorr;
+                });
+
+                renderTable();
+                updateKPIs();
+
+                if (!engineResults.some(r => r.symbol === selectedSymbol) && engineResults.length > 0) {
+                    selectedSymbol = engineResults[0].symbol;
+                }
+                inspectAsset(selectedSymbol);
+
+                const now = new Date();
+                document.getElementById('kpi-sync-time').textContent = now.toTimeString().split(' ')[0];
+                showToast(`Matriz recalculada (${engineResults.length} pares vs ${benchmarkSymbol}).`);
+            } catch (err) {
+                showToast(`Erro na execução do motor: ${err.message}`, true);
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function updateConnectionBadge(isLive) {
+            const badge = document.getElementById('connection-badge');
+            if (isLive) {
+                badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>BINANCE LIVE`;
+                document.getElementById('kpi-sync-source').textContent = "API REST Binance v3";
+            } else {
+                badge.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>SIMULAÇÃO LOCAL`;
+                document.getElementById('kpi-sync-source').textContent = "Modo Contingência Offline";
+            }
+        }
+
+        // Cor de Heatmap para Correlação (-1 a +1)
+        function getCorrHeatColor(r) {
+            if (r >= 0.75) return 'bg-emerald-500/25 text-emerald-300 border-emerald-500/40';
+            if (r >= 0.45) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+            if (r >= 0.15) return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+            return 'bg-red-500/15 text-red-300 border-red-500/30';
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('assets-table-body');
+            tbody.innerHTML = '';
+
+            engineResults.forEach(item => {
+                const isSelected = item.symbol === selectedSymbol;
+                const row = document.createElement('tr');
+                row.className = `cursor-pointer transition hover:bg-zinc-900/90 ${isSelected ? 'bg-emerald-950/20' : ''}`;
+                row.onclick = () => inspectAsset(item.symbol);
+
+                const priceFormatted = item.price < 10 ? item.price.toFixed(4) : item.price.toFixed(2);
+                const lagBadge = item.bestLag > 0
+                    ? `<span class="text-amber-400 font-bold">+${item.bestLag}c</span>`
+                    : (item.bestLag < 0 ? `<span class="text-blue-400">${item.bestLag}c</span>` : `<span class="text-zinc-500">0c</span>`);
+
+                const zColor = item.volZScore >= 1.5 ? 'text-red-400 font-bold' : (item.volZScore <= -1.0 ? 'text-blue-400' : 'text-zinc-300');
+
+                let signalHtml = `<span class="px-2 py-0.5 rounded text-[10px] bg-zinc-800 text-zinc-400 border border-zinc-700">${item.signal}</span>`;
+                if (item.signalType === 'opportunity') {
+                    signalHtml = `<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">${item.signal}</span>`;
+                } else if (item.signalType === 'volatility') {
+                    signalHtml = `<span class="px-2 py-0.5 rounded text-[10px] bg-red-500/20 text-red-300 border border-red-500/40 font-bold">${item.signal}</span>`;
+                } else if (item.signalType === 'coupled') {
+                    signalHtml = `<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${item.signal}</span>`;
+                }
+
+                row.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-white flex items-center gap-1.5">
+                            ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : ''}
+                            ${item.symbol.replace('USDT', '')}<span class="text-zinc-500 font-normal">/USDT</span>
+                        </div>
+                        <div class="text-[10px] text-zinc-500 font-sans">${item.sector}</div>
+                    </td>
+                    <td class="py-3 px-3 text-right text-zinc-200">$${priceFormatted}</td>
+                    <td class="py-3 px-3 text-center">
+                        <span class="px-2 py-0.5 rounded border text-[11px] ${getCorrHeatColor(item.zeroLagCorr)}">
+                            ${item.zeroLagCorr.toFixed(2)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <span class="px-2 py-0.5 rounded border text-[11px] ${getCorrHeatColor(item.maxCorr)}">
+                            ${item.maxCorr.toFixed(2)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-center">${lagBadge}</td>
+                    <td class="py-3 px-3 text-center ${zColor}">${item.volZScore >= 0 ? '+' : ''}${item.volZScore.toFixed(2)}σ</td>
+                    <td class="py-3 px-4 text-right">${signalHtml}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function updateKPIs() {
+            if (engineResults.length === 0) return;
+
+            // Maior oportunidade de Lag
+            const lagged = engineResults.filter(r => r.bestLag > 0).sort((a, b) => b.maxCorr - a.maxCorr);
+            const topAsset = lagged.length > 0 ? lagged[0] : engineResults[0];
+
+            document.getElementById('kpi-top-lag-asset').textContent = `${topAsset.symbol.replace('USDT', '')} (${topAsset.bestLag >= 0 ? '+' : ''}${topAsset.bestLag} candles)`;
+            document.getElementById('kpi-top-lag-desc').textContent = `Pico r = ${topAsset.maxCorr.toFixed(2)} vs r(0) = ${topAsset.zeroLagCorr.toFixed(2)}`;
+
+            // Média Z-Score
+            const avgZ = engineResults.reduce((acc, r) => acc + r.volZScore, 0) / engineResults.length;
+            document.getElementById('kpi-zscore').textContent = `${avgZ >= 0 ? '+' : ''}${avgZ.toFixed(2)} σ`;
+            document.getElementById('kpi-zscore-desc').textContent = avgZ > 1.0 ? 'Expansão anormal de volatilidade' : (avgZ < -0.5 ? 'Compressão de volatilidade' : 'Regime estatístico normal');
+
+            // Média Efficiency Ratio
+            const avgER = engineResults.reduce((acc, r) => acc + r.efficiencyRatio, 0) / engineResults.length;
+            document.getElementById('kpi-er').textContent = `${(avgER * 100).toFixed(1)}%`;
+            document.getElementById('kpi-er-desc').textContent = avgER > 0.35 ? 'Tendência direcional limpa' : 'Mercado ruidoso / lateral';
+        }
+
+        // Atualiza o painel direito e desenha os dois gráficos responsivos em Canvas
+        function inspectAsset(symbol) {
+            selectedSymbol = symbol;
+            renderTable();
+            const item = engineResults.find(r => r.symbol === symbol);
+            if (!item) return;
+
+            const bench = document.getElementById('param-benchmark').value;
+            document.getElementById('inspector-title').textContent = `${item.symbol} vs ${bench}`;
+            document.getElementById('inspector-badge').textContent = `LAG ÓTIMO: ${item.bestLag >= 0 ? '+' : ''}${item.bestLag}c`;
+            document.getElementById('inspector-peak-val').textContent = `Pico r = ${item.maxCorr.toFixed(3)}`;
+
+            // Texto de diagnóstico operacional
+            let diag = '';
+            if (item.bestLag > 0 && item.maxCorr > 0.5) {
+                diag = `Assimetria detectada: ${item.symbol} reage com atraso de ${item.bestLag} candle(s) após movimentos de ${bench} (r sobe de ${item.zeroLagCorr.toFixed(2)} para ${item.maxCorr.toFixed(2)}). Preço está ${item.kamaDiffPct >= 0 ? '+' : ''}${item.kamaDiffPct.toFixed(2)}% em relação à KAMA.`;
+            } else if (item.bestLag < 0 && item.maxCorr > 0.5) {
+                diag = `Indicador antecedente: ${item.symbol} está liderando os movimentos de ${bench} em ${Math.abs(item.bestLag)} candle(s). Útil como sensor avançado de fluxo setorial.`;
+            } else {
+                diag = `Acoplamento síncrono (Lag 0 predominante, r = ${item.zeroLagCorr.toFixed(2)}). Volatilidade em ${item.volZScore.toFixed(2)}σ e Efficiency Ratio em ${(item.efficiencyRatio * 100).toFixed(1)}%.`;
+            }
+            document.getElementById('inspector-diagnosis').textContent = diag;
+
+            drawCrossCorrChart(item.lagProfile, item.bestLag);
+            drawKamaChart(item.closes.slice(-50), item.kama.slice(-50));
+        }
+
+        // Desenha gráfico de barras do perfil Cross-Correlation
+        function drawCrossCorrChart(lagProfile, bestLag) {
+            const canvas = document.getElementById('canvas-crosscorr');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const midY = h * 0.65;
+            // Linha zero
+            ctx.strokeStyle = '#27272a';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(w, midY);
+            ctx.stroke();
+
+            const count = lagProfile.length;
+            const slotW = w / count;
+            const barW = Math.max(4, slotW * 0.58);
+
+            lagProfile.forEach((pt, idx) => {
+                const x = idx * slotW + (slotW - barW) / 2;
+                const barH = pt.corr * (h * 0.55);
+                const isPeak = pt.lag === bestLag;
+                const isZero = pt.lag === 0;
+
+                if (isPeak) ctx.fillStyle = '#f59e0b';
+                else if (isZero) ctx.fillStyle = '#10b981';
+                else ctx.fillStyle = pt.corr >= 0 ? '#3f3f46' : '#7f1d1d';
+
+                if (pt.corr >= 0) {
+                    ctx.fillRect(x, midY - barH, barW, barH);
+                } else {
+                    ctx.fillRect(x, midY, barW, Math.abs(barH));
+                }
+
+                // Rótulo do lag
+                ctx.fillStyle = isPeak ? '#fbbf24' : '#71717a';
+                ctx.font = '9px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.fillText(pt.lag, x + barW / 2, h - 4);
+            });
+        }
+
+        // Desenha gráfico de linhas: Preço vs KAMA
+        function drawKamaChart(closes, kama) {
+            const canvas = document.getElementById('canvas-kama');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const allVals = [...closes, ...kama];
+            const minVal = Math.min(...allVals);
+            const maxVal = Math.max(...allVals);
+            const range = maxVal - minVal || 1;
+
+            const toX = (i) => (i / (closes.length - 1)) * (w - 12) + 6;
+            const toY = (v) => h - 10 - ((v - minVal) / range) * (h - 20);
+
+            // Linha de Preço
+            ctx.strokeStyle = '#71717a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            closes.forEach((v, i) => {
+                if (i === 0) ctx.moveTo(toX(i), toY(v));
+                else ctx.lineTo(toX(i), toY(v));
+            });
+            ctx.stroke();
+
+            // Linha KAMA (EMA Adaptativa)
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            kama.forEach((v, i) => {
+                if (i === 0) ctx.moveTo(toX(i), toY(v));
+                else ctx.lineTo(toX(i), toY(v));
+            });
+            ctx.stroke();
+        }
+
+        // Injeta novo par da Binance na cesta em tempo real
+        async function addCustomSymbol() {
+            const input = document.getElementById('custom-symbol');
+            let sym = input.value.trim().toUpperCase();
+            if (!sym) return;
+            if (!sym.endsWith('USDT')) sym += 'USDT';
+
+            if (trackedAssets.some(a => a.symbol === sym)) {
+                showToast(`Ativo ${sym} já está na matriz.`, true);
+                return;
+            }
+
+            trackedAssets.unshift({ symbol: sym, sector: 'Custom / Injected' });
+            selectedSymbol = sym;
+            input.value = '';
+            await runEngine();
+        }
+
+        // Exporta matriz atual em CSV para entrega a clientes/traders
+        function exportCSV() {
+            if (engineResults.length === 0) return;
+            const headers = ['Symbol', 'Sector', 'Price_USDT', 'Corr_Lag0', 'Peak_Corr', 'Optimal_Lag_Candles', 'Vol_ZScore', 'KAMA_ER', 'Signal'];
+            const rows = engineResults.map(r => [
+                r.symbol,
+                r.sector,
+                r.price.toFixed(4),
+                r.zeroLagCorr.toFixed(4),
+                r.maxCorr.toFixed(4),
+                r.bestLag,
+                r.volZScore.toFixed(4),
+                r.efficiencyRatio.toFixed(4),
+                r.signal
+            ].join(','));
+
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `infraheat_crosscorr_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Relatório CSV exportado com sucesso.');
+        }
+
+        // Redesenha canvas ao redimensionar janela
+        window.addEventListener('resize', () => {
+            if (selectedSymbol) inspectAsset(selectedSymbol);
+        });
+
+        // Inicialização no carregamento
+        window.onload = () => {
+            lucide.createIcons();
+            runEngine();
+        };
+    </script>
+</body>
+</html>
+```
