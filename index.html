@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -43,7 +43,7 @@
             background-size: 24px 24px;
             background-image: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
         }
-        /* Canvas ocupa o container sem impor largura própria (corrige o overflow) */
+        /* Canvas ocupa o container sem impor largura própria */
         .chart-box { position: relative; width: 100%; height: 9rem; overflow: hidden; }
         .chart-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     </style>
@@ -65,15 +65,19 @@
                             BINANCE LIVE
                         </span>
                     </div>
-                    <p class="text-[11px] text-zinc-400 hidden sm:block font-mono">Cross-Correlation • Adaptive EMA • Volatility Z-Score • Lead/Lag Arbitrage</p>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block font-mono">Cross-Correlation • Adaptive EMA • Volatility Z-Score • BlackRock ETFs (IBIT / ETHA)</p>
                 </div>
             </div>
 
             <!-- Controles Rápidos -->
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <button id="btn-copy-brief" onclick="copyExecutiveBrief()" title="Copiar resumo pronto para WhatsApp/Telegram" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/30 text-xs font-medium text-emerald-300 flex items-center gap-1.5 transition cursor-pointer">
+                    <i data-lucide="copy" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span class="hidden sm:inline">Copiar Sinal</span>
+                </button>
                 <button id="btn-export" onclick="exportCSV()" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-borderline text-xs font-medium text-zinc-300 flex items-center gap-1.5 transition cursor-pointer">
-                    <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
-                    <span class="hidden md:inline">Exportar CSV</span>
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-zinc-400"></i>
+                    <span class="hidden md:inline">CSV</span>
                 </button>
                 <button id="btn-refresh" onclick="runEngine()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-lg shadow-emerald-950/50 transition cursor-pointer">
                     <i data-lucide="refresh-cw" id="refresh-icon" class="w-3.5 h-3.5"></i>
@@ -138,7 +142,7 @@
                 <div class="flex items-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-borderline">
                     <div class="flex-1 min-w-0 sm:w-40">
                         <label class="block text-[11px] font-mono text-zinc-400 uppercase mb-1">Injetar Par Binance</label>
-                        <input type="text" id="custom-symbol" placeholder="Ex: NEARUSDT" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white uppercase placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
+                        <input type="text" id="custom-symbol" onkeydown="if(event.key==='Enter') addCustomSymbol()" placeholder="Ex: AKTUSDT" class="w-full bg-obsidian border border-borderline rounded-lg px-3 py-2 text-xs font-mono text-white uppercase placeholder-zinc-600 focus:outline-none focus:border-emerald-500">
                     </div>
                     <button onclick="addCustomSymbol()" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-borderline text-xs font-mono text-emerald-400 transition cursor-pointer">
                         + ADD
@@ -183,6 +187,104 @@
                 </div>
                 <div id="kpi-sync-time" class="text-xl font-bold font-mono text-white">--:--:--</div>
                 <div id="kpi-sync-source" class="text-xs text-emerald-400 mt-1 font-mono">API REST Binance v3</div>
+            </div>
+        </section>
+
+        <!-- Radar Institucional: ETFs BlackRock (IBIT & ETHA) -->
+        <section class="bg-panel border border-borderline rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-borderline">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">BLACKROCK iSHARES</span>
+                        <h2 class="text-sm font-bold text-white">FLUXO INSTITUCIONAL ETFs SPOT (NASDAQ: IBIT &amp; ETHA)</h2>
+                    </div>
+                    <p class="text-xs text-zinc-400 mt-0.5">Preço de cota, volume, proxy de fluxo líquido e acoplamento com o Spot Binance.</p>
+                </div>
+                <span id="etf-market-status" class="text-[11px] font-mono text-zinc-400 bg-obsidian px-2.5 py-1 rounded-lg border border-borderline self-start sm:self-auto">
+                    Telemetria Nasdaq / Proxy
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- IBIT -->
+                <div class="min-w-0 bg-obsidian border border-borderline rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-2">
+                                <span class="text-base font-bold font-mono text-white">IBIT</span>
+                                <span class="text-[11px] font-mono text-zinc-400">iShares Bitcoin Trust</span>
+                            </div>
+                            <span class="text-[10px] font-mono text-zinc-500">Subjacente: BTC/USDT</span>
+                        </div>
+                        <div class="text-right font-mono shrink-0">
+                            <div id="ibit-price" class="text-lg font-bold text-white">$--.--</div>
+                            <div id="ibit-change" class="text-xs text-emerald-400">+0.00%</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-borderline/70 text-xs font-mono">
+                        <div class="min-w-0">
+                            <span class="block text-[10px] text-zinc-500">VOLUME</span>
+                            <span id="ibit-vol" class="text-zinc-200 font-semibold">--</span>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] text-zinc-500">FLUXO EST.</span>
+                            <span id="ibit-flow" class="text-emerald-400 font-semibold">--</span>
+                        </div>
+                        <div class="min-w-0 text-right">
+                            <span class="block text-[10px] text-zinc-500">VS BTC</span>
+                            <span id="ibit-spread" class="text-zinc-200 font-semibold">--</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between gap-2 text-[10px] font-mono text-zinc-500 mb-1">
+                            <span>Pressão (proxy)</span>
+                            <span id="ibit-regime" class="text-emerald-400">ACUMULAÇÃO</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+                            <div id="ibit-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 65%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ETHA -->
+                <div class="min-w-0 bg-obsidian border border-borderline rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-2">
+                                <span class="text-base font-bold font-mono text-white">ETHA</span>
+                                <span class="text-[11px] font-mono text-zinc-400">iShares Ethereum Trust</span>
+                            </div>
+                            <span class="text-[10px] font-mono text-zinc-500">Subjacente: ETH/USDT</span>
+                        </div>
+                        <div class="text-right font-mono shrink-0">
+                            <div id="etha-price" class="text-lg font-bold text-white">$--.--</div>
+                            <div id="etha-change" class="text-xs text-emerald-400">+0.00%</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-borderline/70 text-xs font-mono">
+                        <div class="min-w-0">
+                            <span class="block text-[10px] text-zinc-500">VOLUME</span>
+                            <span id="etha-vol" class="text-zinc-200 font-semibold">--</span>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] text-zinc-500">FLUXO EST.</span>
+                            <span id="etha-flow" class="text-emerald-400 font-semibold">--</span>
+                        </div>
+                        <div class="min-w-0 text-right">
+                            <span class="block text-[10px] text-zinc-500">VS ETH</span>
+                            <span id="etha-spread" class="text-zinc-200 font-semibold">--</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between gap-2 text-[10px] font-mono text-zinc-500 mb-1">
+                            <span>Pressão (proxy)</span>
+                            <span id="etha-regime" class="text-blue-400">NEUTRO / FLUXO</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+                            <div id="etha-bar" class="h-full bg-blue-500 transition-all duration-500" style="width: 55%"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -307,8 +409,15 @@
         ];
 
         let engineResults = [];
+        let latestEtfSummary = { ibit: null, etha: null };
         let selectedSymbol = 'ETHUSDT';
         let isFallbackMode = false;
+
+        // Mapa explícito de classes Tailwind para evitar purged/dynamic class misses
+        const THEME_STYLES = {
+            emerald: { text: 'text-emerald-400', bar: 'h-full bg-emerald-500 transition-all duration-500' },
+            blue: { text: 'text-blue-400', bar: 'h-full bg-blue-500 transition-all duration-500' }
+        };
 
         function showToast(msg, isAlert = false) {
             const box = document.getElementById('toast-box');
@@ -320,21 +429,28 @@
             window._toastTimer = setTimeout(() => box.classList.add('hidden'), 4500);
         }
 
+        // Tenta o endpoint principal e, se falhar, o espelho público de dados de mercado
+        const BINANCE_HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
+
         async function fetchBinanceKlines(symbol, interval, limit) {
-            const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
-            try {
-                const response = await fetch(url);
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const data = await response.json();
-                return {
-                    closes: data.map(c => parseFloat(c[4])),
-                    volumes: data.map(c => parseFloat(c[5])),
-                    live: true
-                };
-            } catch (err) {
-                console.warn(`Fallback ativado para ${symbol}:`, err.message);
-                return generateSyntheticSeries(symbol, limit);
+            let lastErr = null;
+            for (const host of BINANCE_HOSTS) {
+                try {
+                    const response = await fetch(`${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    return {
+                        closes: data.map(c => parseFloat(c[4])),
+                        volumes: data.map(c => parseFloat(c[5])),
+                        live: true
+                    };
+                } catch (err) {
+                    lastErr = err;
+                }
             }
+            console.warn(`Sem dados reais para ${symbol}:`, lastErr && lastErr.message);
+            window._lastFetchError = lastErr ? lastErr.message : 'erro desconhecido';
+            return generateSyntheticSeries(symbol, limit);
         }
 
         function generateSyntheticSeries(symbol, limit) {
@@ -386,11 +502,14 @@
             return { kama, efficiencyRatio: latestER };
         }
 
+        // Janela calibrada proporcionalmente ao lookback para manter estabilidade estatística
         function computeVolatilityZScore(returns, window = 14) {
-            if (returns.length < window * 2) return 0;
+            const effectiveWindow = Math.max(8, Math.min(window, Math.floor(returns.length / 4)));
+            if (returns.length < effectiveWindow * 2) return 0;
+
             const rollingStds = [];
-            for (let i = window; i <= returns.length; i++) {
-                const slice = returns.slice(i - window, i);
+            for (let i = effectiveWindow; i <= returns.length; i++) {
+                const slice = returns.slice(i - effectiveWindow, i);
                 const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
                 const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / slice.length;
                 rollingStds.push(Math.sqrt(variance));
@@ -444,19 +563,30 @@
             const maxLag = parseInt(document.getElementById('param-maxlag').value, 10);
 
             try {
-                const benchData = await fetchBinanceKlines(benchmarkSymbol, interval, limit);
+                const [benchData, btcSpotData, ethSpotData] = await Promise.all([
+                    fetchBinanceKlines(benchmarkSymbol, interval, limit),
+                    fetchBinanceKlines('BTCUSDT', '1h', 48),
+                    fetchBinanceKlines('ETHUSDT', '1h', 48)
+                ]);
                 isFallbackMode = !benchData.live;
                 updateConnectionBadge(!isFallbackMode);
 
-                const benchReturns = computeLogReturns(benchData.closes);
+                // Painel BlackRock (falha aqui não derruba o resto)
+                try { await updateBlackRockETFs(btcSpotData, ethSpotData); }
+                catch (e) { console.warn('ETF panel:', e); }
 
+                const benchReturns = computeLogReturns(benchData.closes);
+                const volWindow = Math.max(8, Math.floor(limit / 8));
+
+                const skipped = [];
                 const promises = trackedAssets
                     .filter(item => item.symbol !== benchmarkSymbol)
                     .map(async (item) => {
                         const data = await fetchBinanceKlines(item.symbol, interval, limit);
+                        if (benchData.live && !data.live) { skipped.push(item.symbol); return null; }
                         const returns = computeLogReturns(data.closes);
                         const { kama, efficiencyRatio } = computeAdaptiveEMA(data.closes);
-                        const volZScore = computeVolatilityZScore(returns);
+                        const volZScore = computeVolatilityZScore(returns, volWindow);
 
                         const lagProfile = [];
                         let bestLag = 0;
@@ -510,7 +640,8 @@
                         };
                     });
 
-                engineResults = await Promise.all(promises);
+                engineResults = (await Promise.all(promises)).filter(Boolean);
+                if (skipped.length) showToast(`Sem dados reais na Binance: ${skipped.join(', ')}`, true);
 
                 engineResults.sort((a, b) => {
                     if (a.signalType === 'opportunity' && b.signalType !== 'opportunity') return -1;
@@ -528,7 +659,14 @@
 
                 const now = new Date();
                 document.getElementById('kpi-sync-time').textContent = now.toTimeString().split(' ')[0];
-                showToast(`Matriz recalculada (${engineResults.length} pares vs ${benchmarkSymbol}).`);
+                if (!skipped.length) {
+                    showToast(
+                        isFallbackMode
+                            ? `Binance inacessível (${window._lastFetchError}). Exibindo simulação.`
+                            : `Matriz recalculada (${engineResults.length} pares vs ${benchmarkSymbol}).`,
+                        isFallbackMode
+                    );
+                }
             } catch (err) {
                 showToast(`Erro na execução do motor: ${err.message}`, true);
             } finally {
@@ -547,6 +685,109 @@
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>SIMULAÇÃO LOCAL`;
                 document.getElementById('kpi-sync-source').textContent = "Modo Contingência Offline";
             }
+        }
+
+        const ETF_PROXY_URL = '';
+
+        async function fetchETFQuote(ticker, spotCloses, spotVolumes, ratioFactor) {
+            if (!window._yahooBlocked) {
+                try {
+                    const quoteUrl = ETF_PROXY_URL
+                        ? `${ETF_PROXY_URL}?symbol=${ticker}`
+                        : `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=5d`;
+                    const res = await fetch(quoteUrl);
+                    if (!res.ok) throw new Error('Yahoo indisponível');
+                    const json = await res.json();
+                    const meta = json.chart.result[0].meta;
+                    const price = meta.regularMarketPrice;
+                    const prevClose = meta.chartPreviousClose || price;
+                    return {
+                        price,
+                        changePct: ((price - prevClose) / prevClose) * 100,
+                        volume: meta.regularMarketVolume || 0,
+                        live: true
+                    };
+                } catch (_) {
+                    window._yahooBlocked = true;
+                }
+            }
+            const lastSpot = spotCloses[spotCloses.length - 1];
+            const prevSpot = spotCloses[spotCloses.length - 25] || spotCloses[0];
+            const avgVol = spotVolumes.slice(-24).reduce((a, b) => a + b, 0);
+            return {
+                price: lastSpot * ratioFactor,
+                changePct: ((lastSpot - prevSpot) / prevSpot) * 100,
+                volume: Math.round(avgVol * (ticker === 'IBIT' ? 1450 : 620)),
+                live: false
+            };
+        }
+
+        async function updateBlackRockETFs(btcSpotData, ethSpotData) {
+            const [ibit, etha] = await Promise.all([
+                fetchETFQuote('IBIT', btcSpotData.closes, btcSpotData.volumes, 0.00057),
+                fetchETFQuote('ETHA', ethSpotData.closes, ethSpotData.volumes, 0.0076)
+            ]);
+
+            document.getElementById('etf-market-status').textContent =
+                (ibit.live && etha.live)
+                    ? (ETF_PROXY_URL ? 'Cotações reais via proxy' : 'Cotações Yahoo Finance')
+                    : 'ESTIMATIVA a partir do Spot Binance';
+
+            latestEtfSummary.ibit = renderSingleETF('ibit', ibit, btcSpotData.closes);
+            latestEtfSummary.etha = renderSingleETF('etha', etha, ethSpotData.closes);
+        }
+
+        function renderSingleETF(prefix, etfData, spotCloses) {
+            const el = (id) => document.getElementById(`${prefix}-${id}`);
+            const tilde = etfData.live ? '' : '~';
+
+            el('price').textContent = `${tilde}$${etfData.price.toFixed(2)}`;
+
+            const isPositive = etfData.changePct >= 0;
+            el('change').textContent = `${isPositive ? '+' : ''}${etfData.changePct.toFixed(2)}%`;
+            el('change').className = `text-xs font-semibold ${isPositive ? 'text-emerald-400' : 'text-red-400'}`;
+
+            const dollarVolM = (etfData.volume * etfData.price) / 1e6;
+            el('vol').textContent = `${tilde}$${dollarVolM.toFixed(1)}M`;
+
+            const netFlowM = dollarVolM * (etfData.changePct / 100) * 3.2;
+            const flowStr = `~${netFlowM >= 0 ? '+' : '-'}$${Math.abs(netFlowM).toFixed(1)}M`;
+            el('flow').textContent = flowStr;
+            el('flow').className = `font-semibold ${netFlowM >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+
+            const ref = spotCloses[spotCloses.length - 6] || spotCloses[0];
+            const spotShortRet = ((spotCloses[spotCloses.length - 1] - ref) / ref) * 100;
+            const basisSpread = etfData.changePct - spotShortRet;
+            el('spread').textContent = `${basisSpread >= 0 ? '+' : ''}${basisSpread.toFixed(2)}%`;
+
+            const score = Math.max(10, Math.min(92, 50 + etfData.changePct * 7));
+            el('bar').style.width = `${score}%`;
+
+            const theme = prefix === 'ibit' ? THEME_STYLES.emerald : THEME_STYLES.blue;
+            let regimeLabel = 'EQUILÍBRIO / ABSORÇÃO';
+
+            if (etfData.changePct >= 1.2) {
+                regimeLabel = 'FORTE INFLOW';
+                el('regime').textContent = regimeLabel;
+                el('regime').className = 'text-emerald-400 font-bold';
+                el('bar').className = 'h-full bg-emerald-500 transition-all duration-500';
+            } else if (etfData.changePct <= -1.2) {
+                regimeLabel = 'OUTFLOW / REALIZAÇÃO';
+                el('regime').textContent = regimeLabel;
+                el('regime').className = 'text-red-400 font-bold';
+                el('bar').className = 'h-full bg-red-500 transition-all duration-500';
+            } else {
+                el('regime').textContent = regimeLabel;
+                el('regime').className = theme.text;
+                el('bar').className = theme.bar;
+            }
+
+            return {
+                price: `${tilde}$${etfData.price.toFixed(2)}`,
+                change: `${isPositive ? '+' : ''}${etfData.changePct.toFixed(2)}%`,
+                flow: flowStr,
+                regime: regimeLabel
+            };
         }
 
         function getCorrHeatColor(r) {
@@ -757,6 +998,47 @@
             await runEngine();
         }
 
+        // Gera resumo executivo formatado para WhatsApp/Telegram (prova de valor imediata)
+        function copyExecutiveBrief() {
+            if (engineResults.length === 0) {
+                showToast('Aguarde o cálculo da matriz antes de copiar.', true);
+                return;
+            }
+
+            const bench = document.getElementById('param-benchmark').value;
+            const interval = document.getElementById('param-interval').value;
+            const topTwo = engineResults.slice(0, 2);
+
+            const lines = [
+                `📡 *INFRAHEAT v1.4 — TELEMETRIA QUANTITATIVA*`,
+                `Benchmark: ${bench} | Timeframe: ${interval}`,
+                ``,
+                `🏦 *Fluxo Institucional (BlackRock ETFs)*`,
+                latestEtfSummary.ibit ? `• IBIT (BTC): ${latestEtfSummary.ibit.price} (${latestEtfSummary.ibit.change}) | Fluxo est.: ${latestEtfSummary.ibit.flow} [${latestEtfSummary.ibit.regime}]` : '',
+                latestEtfSummary.etha ? `• ETHA (ETH): ${latestEtfSummary.etha.price} (${latestEtfSummary.etha.change}) | Fluxo est.: ${latestEtfSummary.etha.flow} [${latestEtfSummary.etha.regime}]` : '',
+                ``,
+                `⚡ *Top Assimetrias (Cross-Corr & Lead/Lag)*`,
+                ...topTwo.map(item => `• *${item.symbol}*: r(0)=${item.zeroLagCorr.toFixed(2)} → Pico r=${item.maxCorr.toFixed(2)} (Lag ${item.bestLag >= 0 ? '+' : ''}${item.bestLag}c) | Vol ${item.volZScore >= 0 ? '+' : ''}${item.volZScore.toFixed(2)}σ [${item.signal}]`),
+                ``,
+                `_Motor: Pearson Cross-Corr + KAMA + Vol Z-Score_`
+            ].filter(Boolean);
+
+            const text = lines.join('\n');
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Sinal executivo copiado! Cole direto no WhatsApp/Telegram.');
+            } catch (_) {
+                showToast('Não foi possível copiar automaticamente.', true);
+            }
+            document.body.removeChild(textarea);
+        }
+
         function exportCSV() {
             if (engineResults.length === 0) return;
             const headers = ['Symbol', 'Sector', 'Price_USDT', 'Corr_Lag0', 'Peak_Corr', 'Optimal_Lag_Candles', 'Vol_ZScore', 'KAMA_ER', 'Signal'];
@@ -794,3 +1076,4 @@
     </script>
 </body>
 </html>
+```
